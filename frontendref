@@ -1,0 +1,1063 @@
+# VVIP Convoy Command — UI & Backend Functional Specification
+
+> **Project:** AI-Enabled Intelligent Mobility & Convoy Corridor Optimization System
+> **Prepared for:** Backend Engineering Team
+> **Frontend stack:** React (JSX), Google Maps JavaScript API
+> **Version:** 1.0 | March 2026
+
+---
+
+## Table of Contents
+
+1. [System Overview](#1-system-overview)
+2. [Design System Reference](#2-design-system-reference)
+3. [Layout Architecture](#3-layout-architecture)
+4. [Top Bar — Functionality](#4-top-bar--functionality)
+5. [Left Panel — Convoy Planner](#5-left-panel--convoy-planner)
+6. [Center — Google Maps Module](#6-center--google-maps-module)
+7. [Right Panel — Operations Monitor](#7-right-panel--operations-monitor)
+8. [Panel Toggle System](#8-panel-toggle-system)
+9. [Map Markers & Overlays](#9-map-markers--overlays)
+10. [React State Reference](#10-react-state-reference)
+11. [Backend API Contracts](#11-backend-api-contracts)
+12. [WebSocket Event Schema](#12-websocket-event-schema)
+13. [Authentication & Access Control](#13-authentication--access-control)
+14. [Feature Backlog — Unbuilt Placeholders](#14-feature-backlog--unbuilt-placeholders)
+
+---
+
+## 1. System Overview
+
+The VVIP Convoy Command Dashboard is a **full-screen, real-time command-and-control interface** for Gujarat Police and allied agencies to plan, dispatch, monitor, and coordinate high-priority vehicle convoys (Z+, Z, Y+ security classifications).
+
+### 1.1 What the Frontend Does Today (Implemented)
+
+| Capability | Status |
+|---|---|
+| Google Maps rendering with dark tactical theme | ✅ Live |
+| Convoy route drawing via Google Directions API | ✅ Live |
+| Police station & traffic post markers on map | ✅ Live (hardcoded coordinates) |
+| TCP checkpoint diamond markers on map | ✅ Live (hardcoded) |
+| Marker info popups on click | ✅ Live |
+| Toggleable left / right side panels | ✅ Live |
+| Map overlay layer toggles (police, personnel) | ✅ Live |
+| Convoy planner form (origin, destination, time, priority) | ✅ UI only — no API call yet |
+| Vehicle selection UI | ✅ UI only — static data |
+| Convoy progress bars | ✅ UI only — simulated timer |
+| Alert feed | ✅ UI only — hardcoded data |
+| Agency coordination panel | ✅ UI only — hardcoded statuses |
+| TCP checkpoint list | ✅ UI only — hardcoded |
+| Threat level selector | ✅ UI only — local state |
+| Live clock | ✅ Local system time |
+
+### 1.2 What the Backend Must Power
+
+| Capability | Backend Requirement |
+|---|---|
+| VVIP profile card | Authenticated REST — fetch profile by operation code |
+| Vehicle fleet list | REST — available vehicles with status, fuel, assignment |
+| Route optimization | REST — POST origin/waypoints/destination → optimized route + ETA |
+| Live convoy GPS | WebSocket — push telemetry per convoy |
+| Real traffic congestion | REST or WebSocket — corridor congestion levels |
+| Alert feed | WebSocket — push new alerts as events occur |
+| Agency online/offline | REST polling or WebSocket |
+| TCP status updates | REST or WebSocket |
+| Convoy creation | REST POST — create a new operation |
+| COMM button | REST POST or WebSocket — initiate communication channel |
+| Threat level persistence | REST PATCH — sync threat level to server |
+
+---
+
+## 2. Design System Reference
+
+### 2.1 Color Tokens
+
+| Token | Hex | Semantic Meaning |
+|---|---|---|
+| `--bg` | `#0a0c10` | App background |
+| `--panel` | `rgba(10,12,16,0.96)` | Floating side panels |
+| `--card` | `#131720` | Card/input backgrounds |
+| `--border` | `#1e2535` | Default borders |
+| `--border-glow` | `#2a3a5c` | Highlighted/elevated borders |
+| `--amber` | `#f5a623` | Primary accent — convoy routes, CTAs, active states |
+| `--green` | `#27e07a` | Active, online, clear, origin marker |
+| `--red` | `#ff4b4b` | Alert, maintenance, destination marker |
+| `--blue` | `#3b9eff` | Police markers, pending status, info-level alerts |
+| `--text` | `#c8d4e8` | Body text |
+| `--text-dim` | `#6b7a99` | Labels, metadata |
+| `--text-bright` | `#eef2ff` | Headings, primary values |
+
+### 2.2 Typography
+
+| Role | Font | Size | Usage |
+|---|---|---|---|
+| Display / Headers | `Rajdhani` 600–700 | 11–18px | Section titles, vehicle names, convoy IDs |
+| Data / Mono | `Share Tech Mono` | 9–16px | IDs, coordinates, timestamps, ETA values |
+| Body | `Noto Sans` | 9–12px | Descriptions, officer names |
+
+### 2.3 Status Color Mapping
+
+Used across vehicle cards, agency rows, TCP status badges, and alert dots:
+
+| State | Color | Background |
+|---|---|---|
+| Ready / Active / Online / Clear | `#27e07a` | `rgba(39,224,122,0.1)` |
+| Standby / En Route / Moderate | `#f5a623` | `rgba(245,166,35,0.1)` |
+| Maintenance / Alert / Offline | `#ff4b4b` | `rgba(255,75,75,0.1)` |
+| Pending / Informational | `#3b9eff` | `rgba(59,158,255,0.1)` |
+
+---
+
+## 3. Layout Architecture
+
+### 3.1 Visual Structure
+
+```
+┌──────────────────────────────────────────────────────────────┐
+│                     TOP BAR  (52px, z:30)                    │
+├──────────────────────────────────────────────────────────────┤
+│                                                              │
+│  [LEFT PANEL z:20]    [GOOGLE MAPS z:1]   [RIGHT PANEL z:20] │
+│   320px, absolute      full-bleed           300px, absolute  │
+│   slides over map      always visible       slides over map  │
+│                                                              │
+│  [◀ toggle z:25]    [bottom map controls]   [▶ toggle z:25]  │
+└──────────────────────────────────────────────────────────────┘
+```
+
+**Key architecture decision:** Side panels are `position: absolute` overlays on top of the map — NOT grid columns. The Google Maps canvas always fills 100% of the viewport. Panels float on top with `backdrop-filter: blur(14px)`.
+
+### 3.2 Z-Index Layers
+
+| Z-Index | Element |
+|---|---|
+| 1 | Google Maps iframe |
+| 10 | Weather bar, layer toggles, coordinates (map HUD) |
+| 20 | Left panel, right panel |
+| 25 | Left toggle button, right toggle button |
+| 30 | Top bar |
+
+### 3.3 Responsive Breakpoints
+
+> Not yet implemented. All dimensions are fixed for desktop (1280px+ recommended).
+> Mobile/tablet layout is a future scope item.
+
+---
+
+## 4. Top Bar — Functionality
+
+**Height:** 52px | **Background:** `#0b0e14` | **Z-index:** 30
+
+The top bar is divided into three zones: branding (left), Google Maps API key input (center), and live status strip (right).
+
+---
+
+### 4.1 Branding Zone (Left)
+
+| Element | Content |
+|---|---|
+| Logo badge | Hexagonal clip-path badge, initials "VC" |
+| System title | "VVIP CONVOY COMMAND" |
+| Subtitle | "Gujarat Police — Integrated Mobility Intelligence Platform" |
+
+No backend interaction. Static branding.
+
+---
+
+### 4.2 Google Maps API Key Input (Center)
+
+**Purpose:** Allows operators to connect the live Google Maps layer at runtime without redeploying.
+
+**Elements:**
+- Text input (250px) — placeholder: "Paste Google Maps API Key…"
+- "CONNECT" button — amber background
+
+**On CONNECT click — frontend behavior:**
+1. Trims whitespace from input value
+2. Removes any existing `#gmap-script` DOM node
+3. Clears `window.google.maps` reference
+4. Sets `apiKey` state → triggers `useGoogleMaps()` hook re-run
+5. Hook injects new `<script src="https://maps.googleapis.com/maps/api/js?key={key}&libraries=places,geometry">` into `<head>`
+6. On script load → `loaded = true` → `initMap()` fires
+7. On script error → `error = "Invalid or restricted API key"` → error state shown
+
+**Backend requirement:**
+- Consider moving API key management to a backend endpoint: `GET /api/config/maps-key`
+- This avoids exposing the key in frontend environment variables or user input
+- Frontend would call this on mount, receive the key, and initialize maps silently
+
+---
+
+### 4.3 Live Status Counters (Right)
+
+Three live stat counters in the top bar:
+
+| Counter | Label | Current source | Backend endpoint needed |
+|---|---|---|---|
+| `3` | Active Convoys | Hardcoded | `GET /api/convoys/active/count` |
+| `18` | On Duty | Hardcoded | `GET /api/personnel/on-duty/count` |
+| `3` | TCP Active | Hardcoded | `GET /api/tcp/active/count` |
+
+These should update via polling (every 30s) or WebSocket subscription once backend is ready.
+
+---
+
+### 4.4 Threat Level Selector
+
+**Purpose:** Allows the duty officer to set the current security threat classification for the active operation.
+
+**States:** `ALPHA` (green) · `BRAVO` (amber) · `CHARLIE` (red)
+
+**Current behavior:** Local React state only. Clicking a pill updates `threatLevel` state — changes pill highlight color. No persistence.
+
+**Backend interaction needed:**
+
+```
+PATCH /api/operations/{operationId}/threat-level
+Body: { "level": "BRAVO" }
+Response: { "level": "BRAVO", "updatedAt": "2026-03-12T14:23:00Z", "updatedBy": "userId" }
+```
+
+The threat level should also be broadcast to all connected clients via WebSocket so all screens reflect the same state simultaneously.
+
+---
+
+### 4.5 Live Clock
+
+- Updates every 1000ms via `setInterval(() => setClock(new Date()), 1000)`
+- Displays in 24h format using `toLocaleTimeString('en-IN', { hour12: false })`
+- Date line: weekday + day + month
+- Source: browser local time. **No backend interaction.** Server time sync is not implemented.
+
+---
+
+## 5. Left Panel — Convoy Planner
+
+**Width:** 320px | Slides in/out with CSS transform | Scrollable
+
+This panel is the primary **pre-operation planning tool**. It contains four sections stacked vertically:
+
+---
+
+### 5.1 VVIP Profile Card
+
+**Purpose:** Displays identity and security classification of the VIP being escorted in the active operation.
+
+**Current state:** Fully hardcoded static UI.
+
+```
+┌─────────────────────────────────────────────┐  ← amber gradient top bar
+│  👤  HON. CM OF GUJARAT                     │
+│      Chief Minister's Office, Gandhinagar   │
+│      Z+ SECURITY · OP CODE: ZL-2024         │
+└─────────────────────────────────────────────┘
+```
+
+**Backend endpoint needed:**
+
+```
+GET /api/vvip/{operationCode}
+Authorization: Bearer {token}
+
+Response:
+{
+  "name": "Hon. Chief Minister of Gujarat",
+  "designation": "Chief Minister",
+  "department": "Chief Minister's Office, Gandhinagar",
+  "clearanceLevel": "Z+",
+  "operationCode": "ZL-2024",
+  "photoUrl": "https://cdn.example.com/vvip/zl2024.jpg"
+}
+```
+
+**Frontend expects:** name, designation, department, clearanceLevel, operationCode, and an optional photo URL for the avatar.
+
+---
+
+### 5.2 Convoy Planner Form
+
+**Purpose:** Allows the operator to define the route for a convoy — origin, waypoints, destination, departure time, and security priority level. This feeds the AI route optimization engine.
+
+#### Fields
+
+| Field | Type | State variable | Description |
+|---|---|---|---|
+| Origin | Text input | `origin` | Starting point — passed to Google Directions API |
+| Waypoints | Static list (2 hardcoded) | `waypoints[]` (not yet dynamic) | Mandatory TCP stops. "＋ Add Waypoint" button is a placeholder |
+| Destination | Text input | `destination` | End point — passed to Google Directions API |
+| Departure Time | `<input type="time">` | Not yet in state | Scheduled start time |
+| Priority | `<select>` | Not yet in state | Z+ VVIP / Z Security / Y+ Security / Standard |
+
+#### "Generate Optimized Route" Button
+
+**Current behavior:** No API call. Button renders but does nothing.
+
+**Expected behavior when wired:**
+
+1. Collects `origin`, `destination`, `waypoints[]`, `departureTime`, `priority` from form state
+2. POSTs to route optimization endpoint
+3. On success: receives optimized waypoint sequence + ETA + congestion data
+4. Renders the returned route on Google Maps (replaces current Google Directions route)
+5. Populates the AI Route Prediction Box with returned values
+
+**Backend endpoint needed:**
+
+```
+POST /api/convoy/plan
+Authorization: Bearer {token}
+Content-Type: application/json
+
+Body:
+{
+  "operationCode": "ZL-2024",
+  "origin": "Raj Bhavan, Ahmedabad",
+  "destination": "Secretariat, Gandhinagar",
+  "waypoints": [
+    { "label": "TCP-1", "location": "Vastrapur Junction, Ahmedabad" },
+    { "label": "TCP-2", "location": "SG Highway Entry, Ahmedabad" }
+  ],
+  "departureTime": "2026-03-12T14:30:00+05:30",
+  "priority": "Z+",
+  "vehicleIds": [1, 2, 3]
+}
+
+Response:
+{
+  "routeId": "route_abc123",
+  "optimizedWaypoints": [ ... ],
+  "eta": {
+    "minutes": 28,
+    "arrivalTime": "2026-03-12T14:58:00+05:30"
+  },
+  "distanceKm": 34.2,
+  "optimalHighway": "NH-48",
+  "alternativeEtaDeltaMinutes": 12,
+  "corridorCongestion": {
+    "level": "MODERATE",
+    "percentage": 62
+  },
+  "signalClearanceStatus": "READY",
+  "googleMapsPolyline": "encoded_polyline_string",
+  "tcpSequence": ["TCP-1", "TCP-2", "TCP-3"]
+}
+```
+
+#### AI Route Prediction Box
+
+Displays 4 data points + 2 progress bars. Currently hardcoded. Must be populated from the `POST /api/convoy/plan` response:
+
+| UI Field | Source field from response |
+|---|---|
+| ETA | `eta.minutes` |
+| Distance | `distanceKm` |
+| Optimal Route | `optimalHighway` |
+| Alt. Route Delta | `alternativeEtaDeltaMinutes` |
+| Corridor Congestion bar | `corridorCongestion.percentage` |
+| Signal Clearance bar | `signalClearanceStatus` ("READY" = 100%, else varies) |
+
+---
+
+### 5.3 Available Vehicles Section
+
+**Purpose:** Displays the fleet of vehicles available for assignment to the current convoy. Operators click to select/deselect vehicles.
+
+**Current state:** Static hardcoded array of 6 vehicles.
+
+**Data shape the frontend expects:**
+
+```json
+[
+  {
+    "id": 1,
+    "icon": "🚗",
+    "name": "Scorpio-N Escort",
+    "registrationId": "GJ-01-VV-0001",
+    "status": "ready",
+    "fuelPercent": 94,
+    "rangeKm": 580
+  }
+]
+```
+
+**Status values:** `"ready"` | `"standby"` | `"maintenance"`
+
+**Backend endpoint needed:**
+
+```
+GET /api/vehicles/available?operationCode=ZL-2024
+Authorization: Bearer {token}
+
+Response:
+{
+  "vehicles": [ ...vehicle objects... ],
+  "totalAvailable": 5,
+  "totalFleet": 6
+}
+```
+
+**Selection behavior:**
+- Click a vehicle card → toggles `selectedVehicles[]` array (add/remove by ID)
+- Selected vehicles get amber border + tinted background
+- Selected IDs are passed in the `POST /api/convoy/plan` body as `vehicleIds`
+
+**Vehicle assignment endpoint needed:**
+
+```
+POST /api/convoy/{convoyId}/vehicles
+Body: { "vehicleIds": [1, 2, 3] }
+```
+
+---
+
+## 6. Center — Google Maps Module
+
+### 6.1 Map Initialization
+
+The map is initialized by the `<ConvoyMap />` component when `apiKey` is set and the Maps JS API script has loaded.
+
+**Mount target:** `<div ref={mapRef}>` fills the full `position: absolute; inset: 0` container.
+
+**Init sequence:**
+1. `useGoogleMaps(apiKey)` injects script tag → sets `loaded = true`
+2. `initMap()` fires via `useEffect([loaded])`
+3. Creates `google.maps.Map` with dark style array
+4. Creates `DirectionsService` + `DirectionsRenderer` for route
+5. Calls `addMarkers(map, overlays)` — renders police, personnel, TCP, origin, destination markers
+6. Route request fires: `DirectionsService.route({ origin, destination, travelMode: DRIVING })`
+
+**Re-render triggers:**
+- `overlays.police` or `overlays.personnel` change → `addMarkers()` re-runs (clears and redraws all markers)
+- `apiKey` changes → entire map component re-mounts
+
+---
+
+### 6.2 Map Style
+
+22 custom style rules applied to suppress default Google Maps colors and enforce dark tactical theme. Key overrides:
+
+| Feature | Color |
+|---|---|
+| All geometry base | `#0d1520` |
+| Roads (local) | `#131d2c` |
+| Roads (arterial) | `#1a2638` |
+| Roads (highway) | `#253555` |
+| Water | `#0a1828` |
+| Landscape | `#0d1a28` |
+| POI | Hidden |
+| Text labels | `#4a6a9a` |
+
+---
+
+### 6.3 Convoy Route Rendering
+
+**Current behavior:** Frontend calls Google Directions API directly (client-side key).
+
+**Route config:**
+
+| Property | Value |
+|---|---|
+| Origin | `origin` state value (address string) |
+| Destination | `destination` state value (address string) |
+| Mode | `DRIVING` |
+| Line color | `#f5a623` (amber) |
+| Line width | 4px |
+| Opacity | 0.85 |
+| Animated arrows | `FORWARD_CLOSED_ARROW`, every 100px |
+
+**When backend route optimizer is integrated:**
+- The `googleMapsPolyline` field in the plan response will replace the Directions API route
+- Frontend should decode the polyline and render it as a custom `google.maps.Polyline` instead of using `DirectionsRenderer`
+- This avoids a second Google API call and respects the AI-optimized path
+
+---
+
+### 6.4 Weather Bar (Map HUD)
+
+**Position:** Absolute, top-center of map canvas.
+
+**Current state:** Fully hardcoded: `☀️ 34°C · Wind 14 km/h NE · Vis 12 km · CLEAR CONDITIONS`
+
+**Backend endpoint needed:**
+
+```
+GET /api/weather/corridor?lat=23.11&lng=72.60
+Response:
+{
+  "condition": "Clear",
+  "icon": "sunny",
+  "temperatureCelsius": 34,
+  "windSpeedKmh": 14,
+  "windDirection": "NE",
+  "visibilityKm": 12,
+  "advisory": "No adverse conditions"
+}
+```
+
+Weather data should refresh every 10 minutes.
+
+---
+
+### 6.5 Map Layer Toggle Controls
+
+**Position:** Absolute, bottom-center of map canvas.
+
+Two toggle buttons controlling `overlays` state:
+
+| Button | Overlay key | Controls |
+|---|---|---|
+| `🔵 Police Stn.` | `overlays.police` | Police station circle markers |
+| `🟢 Personnel` | `overlays.personnel` | Traffic post circle markers |
+
+Clicking toggles `overlays[key]` → triggers `useEffect` → `addMarkers()` re-runs with updated overlay config.
+
+**TCP markers are always shown** — not part of the toggle system.
+
+---
+
+### 6.6 Coordinate Bar
+
+Displays current corridor reference coordinates. Bottom-right of map.
+
+```
+23.0225°N · 72.5714°E · AHM–GNR CORRIDOR
+```
+
+This element's `right` CSS value transitions when the right panel opens/closes:
+- Panel open: `right = 300 + 12 = 312px`
+- Panel closed: `right = 12px`
+- Transition: `0.3s cubic-bezier(0.4, 0, 0.2, 1)` (matches panel slide)
+
+Currently static. Future: update coordinates as map pans (listen to `map.getBounds()`).
+
+---
+
+## 7. Right Panel — Operations Monitor
+
+**Width:** 300px | Slides in/out | Scrollable
+
+This panel is the **live situational awareness feed** — showing ongoing convoy status, checkpoint conditions, inter-agency links, and alert events.
+
+---
+
+### 7.1 Operations Summary Stats
+
+2×2 grid. Currently hardcoded.
+
+| Stat | Label | Backend endpoint |
+|---|---|---|
+| `3` | Active Convoys | `GET /api/convoys/active/count` |
+| `12` | TCP Deployed | `GET /api/tcp/deployed/count` |
+| `2` | Active Alerts | `GET /api/alerts/active/count` |
+| `18` | On Duty | `GET /api/personnel/on-duty/count` |
+
+Recommended refresh: 30s polling or live WebSocket push.
+
+---
+
+### 7.2 Active Convoys — Progress Cards
+
+**Purpose:** Shows real-time movement status for all active convoys. One card per convoy.
+
+**Current behavior:** Progress for ZL-VVIP-07 simulates movement via `setInterval` (+0.4% every 600ms). Other convoys are static.
+
+**Card fields:**
+
+| Field | Description |
+|---|---|
+| Convoy ID | e.g. `ZL-VVIP-07` |
+| Status badge | `EN ROUTE` / `ARRIVED` / `HALTED` / `DELAYED` |
+| Route summary | `Origin → Destination` |
+| Progress bar | 0–100%, gradient fill |
+| % Complete | Integer |
+| ETA display | Calculated from remaining distance / avg speed |
+
+**Backend data shape expected per convoy:**
+
+```json
+{
+  "convoyId": "ZL-VVIP-07",
+  "status": "EN_ROUTE",
+  "origin": "Raj Bhavan, Ahmedabad",
+  "destination": "Secretariat, Gandhinagar",
+  "progressPercent": 42,
+  "etaMinutes": 16,
+  "currentLat": 23.0831,
+  "currentLng": 72.5843,
+  "lastUpdated": "2026-03-12T14:23:10Z"
+}
+```
+
+**WebSocket event expected:**
+
+```
+Event: convoy.position_update
+{
+  "convoyId": "ZL-VVIP-07",
+  "progressPercent": 43.2,
+  "etaMinutes": 15,
+  "currentLat": 23.0845,
+  "currentLng": 72.5851,
+  "timestamp": "2026-03-12T14:23:40Z"
+}
+```
+
+On receiving this event, frontend updates:
+1. The progress bar width for matching `convoyId`
+2. The ETA display
+3. The live convoy marker position on the Google Map (future)
+
+---
+
+### 7.3 TCP Checkpoint Status
+
+**Purpose:** Shows which Traffic Control Points are active (personnel confirmed on station) vs. pending.
+
+**Current state:** 4 hardcoded checkpoints, 3 active / 1 pending.
+
+**Backend data shape expected:**
+
+```json
+{
+  "checkpoints": [
+    {
+      "id": "TCP-1",
+      "location": "Vastrapur Junction",
+      "status": "ACTIVE",
+      "officerName": "SI R. Patel",
+      "confirmedAt": "2026-03-12T14:10:00Z",
+      "lat": 23.0501,
+      "lng": 72.5398
+    }
+  ]
+}
+```
+
+**Status values:** `"ACTIVE"` | `"PENDING"` | `"CLEARED"` | `"INCIDENT"`
+
+**Backend endpoint needed:**
+
+```
+GET /api/tcp/status?operationCode=ZL-2024
+```
+
+**WebSocket event for real-time TCP updates:**
+
+```
+Event: tcp.status_change
+{
+  "tcpId": "TCP-2",
+  "status": "ACTIVE",
+  "officerName": "SI K. Sharma",
+  "timestamp": "2026-03-12T14:21:55Z"
+}
+```
+
+---
+
+### 7.4 Agency Coordination Panel
+
+**Purpose:** Shows connection status of all coordinating agencies and provides a trigger point for communications.
+
+**Current state:** 5 hardcoded agencies. Online/offline is static. COMM button does nothing.
+
+**Agencies listed:**
+
+| Agency | Default Officer | Status |
+|---|---|---|
+| Ahmedabad Traffic CP | DCP Raghuveer Singh | ONLINE |
+| Gujarat Police HQ | SP Vivek Mishra | ONLINE |
+| Security Escort Unit | Comdt. R. Joshi | ONLINE |
+| Gandhinagar Traffic | PI Haresh Patel | OFFLINE |
+| GSRTC Corridor Ctrl | Mgr. A. Trivedi | OFFLINE |
+
+**Backend endpoint needed:**
+
+```
+GET /api/agencies/status?operationCode=ZL-2024
+Response:
+{
+  "agencies": [
+    {
+      "id": "ahm-traffic-cp",
+      "name": "Ahmedabad Traffic CP",
+      "officerName": "DCP Raghuveer Singh",
+      "officerRank": "DCP",
+      "online": true,
+      "lastPing": "2026-03-12T14:23:08Z",
+      "communicationChannelId": "ch_abc123"
+    }
+  ]
+}
+```
+
+**COMM Button — expected behavior when wired:**
+
+Click → opens a communications channel. Options to consider:
+- POST to create a channel session: `POST /api/comms/channel/{agencyId}/open`
+- Opens a modal/drawer with text/voice communication UI
+- Or integrates with an existing radio/dispatch system via API
+
+---
+
+### 7.5 Alert Feed
+
+**Purpose:** Real-time feed of operational alerts pushed by the system — traffic incidents, TCP confirmations, route advisories, weather updates.
+
+**Current state:** 5 hardcoded alerts, rendered as a static list.
+
+**Alert object shape:**
+
+```json
+{
+  "alertId": "alert_001",
+  "message": "High density detected at NH-48 & SH-17 junction",
+  "severity": "CRITICAL",
+  "category": "TRAFFIC",
+  "timestamp": "2026-03-12T14:23:10Z",
+  "operationCode": "ZL-2024",
+  "read": false
+}
+```
+
+**Severity → color mapping:**
+
+| Severity | Dot color | Tag bg |
+|---|---|---|
+| CRITICAL | `#ff4b4b` | `rgba(255,75,75,0.13)` |
+| CONFIRMED | `#27e07a` | `rgba(39,224,122,0.13)` |
+| ADVISORY | `#f5a623` | `rgba(245,166,35,0.13)` |
+| INFO / WEATHER | `#3b9eff` | `rgba(59,158,255,0.13)` |
+
+**Section badge** shows count of CRITICAL alerts (currently `2 CRITICAL` hardcoded).
+
+**WebSocket event for new alerts:**
+
+```
+Event: alert.new
+{
+  "alertId": "alert_006",
+  "message": "Vehicle GJ-01-PC-0111 GPS signal lost",
+  "severity": "CRITICAL",
+  "category": "SIGNAL",
+  "timestamp": "2026-03-12T14:25:01Z"
+}
+```
+
+Frontend behavior on receiving `alert.new`:
+1. Prepends new alert to top of feed array
+2. Increments CRITICAL badge count if `severity === "CRITICAL"`
+3. Optional: flash/pulse the section header
+
+**REST endpoint for initial load:**
+
+```
+GET /api/alerts?operationCode=ZL-2024&limit=20&sort=desc
+```
+
+---
+
+## 8. Panel Toggle System
+
+### 8.1 Left Panel Toggle
+
+**Button position:** Absolutely positioned, vertically centered in viewport body.
+**Left offset:** Equals `LWIDTH (320px)` when open, `0` when closed — transitions with the panel.
+
+**Arrow icon:** `◀` — rotates 180° to `▶` when panel is closed via CSS `transform: rotate(180deg)` on the `<span>`.
+
+**Toggle logic:**
+```js
+onClick={() => setLeftOpen(prev => !prev)}
+```
+
+**Panel CSS:**
+```css
+transform: translateX(0)          /* open */
+transform: translateX(-320px)     /* closed */
+transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1)
+```
+
+### 8.2 Right Panel Toggle
+
+Same logic, mirrored:
+**Right offset:** `RWIDTH (300px)` when open, `0` when closed.
+**Arrow icon:** `▶` rotates to `◀` when closed.
+
+```css
+transform: translateX(0)          /* open */
+transform: translateX(300px)      /* closed */
+transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1)
+```
+
+### 8.3 Coordinate Bar Position Compensation
+
+The bottom-right coordinate bar tracks the right panel state to avoid being obscured:
+
+```js
+right: rightOpen ? RWIDTH + 12 : 12   // 312px or 12px
+transition: right 0.3s cubic-bezier(0.4, 0, 0.2, 1)
+```
+
+### 8.4 No Panel State Persistence
+
+Panel open/closed states are local component state only. They reset on page reload. If persistence is needed, consider `localStorage` or user preference API.
+
+---
+
+## 9. Map Markers & Overlays
+
+### 9.1 Police Station Markers
+
+| Property | Value |
+|---|---|
+| Shape | `google.maps.SymbolPath.CIRCLE` |
+| Scale | `9` |
+| Fill color | `#3b9eff` |
+| Stroke | `#ffffff`, `1.5px` |
+| Visibility | Controlled by `overlays.police` boolean |
+| Click behavior | Opens shared `InfoWindow` with station name |
+
+**Hardcoded coordinates (to be replaced by API):**
+
+| Station Name | Lat | Lng |
+|---|---|---|
+| Vastrapur Police Station | 23.0317 | 72.5851 |
+| Chandlodia Police Station | 23.0567 | 72.5856 |
+| Gandhinagar Sector 21 PS | 23.2156 | 72.6369 |
+| Sarkhej Police Station | 23.0732 | 72.5098 |
+
+**Backend endpoint to replace hardcoded data:**
+
+```
+GET /api/police-stations?corridor=ahm-gnr
+Response:
+{
+  "stations": [
+    { "id": "ps_001", "name": "Vastrapur PS", "lat": 23.0317, "lng": 72.5851, "contact": "+91-79-XXXX" }
+  ]
+}
+```
+
+### 9.2 Traffic Personnel Markers
+
+| Property | Value |
+|---|---|
+| Shape | `CIRCLE` |
+| Scale | `8` |
+| Fill color | `#27e07a` |
+| Visibility | Controlled by `overlays.personnel` boolean |
+| Click behavior | Opens InfoWindow with post name + officer name |
+
+**Hardcoded posts (to be replaced by API):**
+
+| Post Name | Officer | Lat | Lng |
+|---|---|---|---|
+| SG Highway Traffic Post | SI R. Patel | 23.0419 | 72.5311 |
+| Sola Cross Road Post | SI K. Sharma | 23.0673 | 72.5562 |
+| Koba Circle Post | HC D. Mehta | 23.1091 | 72.5874 |
+| Infocity Post | SI A. Desai | 23.1843 | 72.6312 |
+
+**Backend endpoint:**
+
+```
+GET /api/traffic-posts/on-duty?operationCode=ZL-2024
+Response:
+{
+  "posts": [
+    { "id": "tp_001", "name": "SG Highway Traffic Post", "officerName": "SI R. Patel", "badgeNo": "GJ-1234", "lat": 23.0419, "lng": 72.5311, "status": "ON_POST" }
+  ]
+}
+```
+
+### 9.3 TCP Checkpoint Markers
+
+| Property | Value |
+|---|---|
+| Shape | Custom diamond SVG path: `M 0,-12 L 9,0 L 0,12 L -9,0 Z` |
+| Fill color | `#f5a623` |
+| Stroke | `#ffd080`, `1.5px` |
+| Visibility | Always visible — not part of overlay toggle |
+| Z-index | Higher than circle markers |
+
+**Backend endpoint:**
+
+```
+GET /api/tcp?operationCode=ZL-2024
+Response:
+{
+  "checkpoints": [
+    { "id": "TCP-1", "name": "TCP-1 | Vastrapur Junction", "lat": 23.0501, "lng": 72.5398, "status": "ACTIVE" }
+  ]
+}
+```
+
+### 9.4 Origin & Destination Markers
+
+| Marker | Color | Coordinates | Z-index |
+|---|---|---|---|
+| Origin | `#27e07a` | `23.0225, 72.5714` | 20 |
+| Destination | `#ff4b4b` | `23.2156, 72.6369` | 20 |
+
+Coordinates are currently hardcoded. When the planner form is wired to the backend, origin/destination marker coordinates should be resolved via geocoding of the address strings (Google Geocoding API or backend geocoder).
+
+### 9.5 Info Window
+
+One shared `google.maps.InfoWindow` instance is reused across all markers. Each marker click sets the InfoWindow content to custom HTML styled with the dashboard's dark theme and opens it on the clicked marker.
+
+---
+
+## 10. React State Reference
+
+| Variable | Type | Default | Description |
+|---|---|---|---|
+| `apiKey` | `string` | `""` | Confirmed active Google Maps key |
+| `apiKeyInput` | `string` | `""` | Unconfirmed text field value |
+| `leftOpen` | `boolean` | `true` | Left panel visibility |
+| `rightOpen` | `boolean` | `true` | Right panel visibility |
+| `clock` | `Date` | `new Date()` | Live clock — updated every 1000ms |
+| `threatLevel` | `string` | `"BRAVO"` | ALPHA / BRAVO / CHARLIE |
+| `overlays` | `object` | `{ police: true, personnel: true }` | Map layer toggles |
+| `selectedVehicles` | `number[]` | `[1, 2, 3]` | Selected vehicle IDs |
+| `convoyProgress` | `number` | `42` | Simulated progress % for ZL-VVIP-07 |
+| `origin` | `string` | `"Raj Bhavan, Ahmedabad"` | Planner origin |
+| `destination` | `string` | `"Secretariat, Gandhinagar"` | Planner destination |
+
+---
+
+## 11. Backend API Contracts
+
+### 11.1 Summary of All Required Endpoints
+
+| Method | Endpoint | Used By | Priority |
+|---|---|---|---|
+| `GET` | `/api/config/maps-key` | Top bar — map init | High |
+| `GET` | `/api/vvip/{operationCode}` | Left panel — VVIP card | High |
+| `GET` | `/api/vehicles/available` | Left panel — vehicle list | High |
+| `POST` | `/api/convoy/plan` | Left panel — route optimizer | High |
+| `POST` | `/api/convoy/{id}/vehicles` | Left panel — vehicle assign | High |
+| `GET` | `/api/convoys/active` | Right panel — progress cards | High |
+| `GET` | `/api/alerts` | Right panel — alert feed | High |
+| `GET` | `/api/tcp/status` | Right panel — TCP list | High |
+| `GET` | `/api/agencies/status` | Right panel — agency panel | High |
+| `PATCH` | `/api/operations/{id}/threat-level` | Top bar — threat selector | Medium |
+| `GET` | `/api/weather/corridor` | Map HUD — weather bar | Medium |
+| `GET` | `/api/police-stations` | Map — police markers | Medium |
+| `GET` | `/api/traffic-posts/on-duty` | Map — personnel markers | Medium |
+| `POST` | `/api/comms/channel/{agencyId}/open` | Right panel — COMM button | Low |
+| `GET` | `/api/convoys/active/count` | Top bar — stat counter | Low |
+| `GET` | `/api/personnel/on-duty/count` | Top bar — stat counter | Low |
+
+### 11.2 Standard Error Response Format
+
+All endpoints should return consistent error shapes:
+
+```json
+{
+  "error": {
+    "code": "OPERATION_NOT_FOUND",
+    "message": "Operation ZL-2024 does not exist or is not active",
+    "timestamp": "2026-03-12T14:23:00Z"
+  }
+}
+```
+
+### 11.3 Authentication Header
+
+All endpoints require:
+
+```
+Authorization: Bearer {jwt_token}
+```
+
+JWT payload should include `userId`, `role`, `operationCode`, `clearanceLevel`.
+
+---
+
+## 12. WebSocket Event Schema
+
+### 12.1 Connection
+
+```
+wss://api.example.com/ws?operationCode=ZL-2024&token={jwt}
+```
+
+### 12.2 Event Types
+
+| Event name | Trigger | Payload |
+|---|---|---|
+| `convoy.position_update` | GPS telemetry tick (every 5s) | `{ convoyId, progressPercent, etaMinutes, currentLat, currentLng, timestamp }` |
+| `convoy.status_change` | Convoy reaches waypoint / arrives / halts | `{ convoyId, status, message, timestamp }` |
+| `tcp.status_change` | Officer checks in at TCP | `{ tcpId, status, officerName, timestamp }` |
+| `alert.new` | Any system or operator alert | `{ alertId, message, severity, category, timestamp }` |
+| `agency.online_change` | Agency connects / disconnects | `{ agencyId, online, timestamp }` |
+| `threat.level_change` | Any operator changes threat level | `{ level, updatedBy, timestamp }` |
+| `weather.update` | Periodic weather refresh | `{ condition, temperatureCelsius, windSpeedKmh, visibilityKm }` |
+
+### 12.3 Frontend Subscription Behavior
+
+On WebSocket connect, frontend subscribes to all event types for the active `operationCode`. Each event type maps to a state update:
+
+| Event | Frontend action |
+|---|---|
+| `convoy.position_update` | Update progress bar + ETA for matching `convoyId` |
+| `convoy.status_change` | Update status badge text/color |
+| `tcp.status_change` | Update TCP row status |
+| `alert.new` | Prepend to alert feed, increment CRITICAL counter if applicable |
+| `agency.online_change` | Update agency row dot + label |
+| `threat.level_change` | Sync `threatLevel` state across all connected clients |
+| `weather.update` | Update weather bar values |
+
+---
+
+## 13. Authentication & Access Control
+
+### 13.1 Roles
+
+| Role | Access |
+|---|---|
+| `DUTY_OFFICER` | Full access — can plan routes, change threat level, assign vehicles |
+| `OPERATOR` | Read-only — can view all panels, cannot submit forms |
+| `AGENCY_LIAISON` | Right panel only — can see convoy status and alert feed |
+| `ADMIN` | Full access + user management |
+
+### 13.2 Frontend Behavior by Role
+
+| Feature | DUTY_OFFICER | OPERATOR | AGENCY_LIAISON |
+|---|---|---|---|
+| Generate Route button | Enabled | Disabled | Hidden |
+| Threat level selector | Clickable | Read-only | Hidden |
+| Vehicle selection | Enabled | Disabled | Hidden |
+| COMM buttons | Enabled | Disabled | Enabled |
+| Alert feed | Full view | Full view | Full view |
+| VVIP profile | Full view | Full view | Hidden |
+
+> Role-based rendering is **not yet implemented** in the frontend. Fields currently render for all users.
+
+---
+
+## 14. Feature Backlog — Unbuilt Placeholders
+
+The following UI elements exist as visible placeholders but have **no wired functionality yet**. Each needs a backend counterpart.
+
+| # | Feature | Panel | UI element | Backend work needed |
+|---|---|---|---|---|
+| 1 | "＋ Add Waypoint" button | Left | Dashed button below waypoint list | POST /api/convoy/plan accepts dynamic `waypoints[]` array; frontend needs dynamic add/remove |
+| 2 | Departure time field | Left | `<input type="time">` visible but not in state | Include in convoy plan payload |
+| 3 | Priority selector | Left | `<select>` visible but not in state | Include in convoy plan payload; backend should weight routing accordingly |
+| 4 | Generate Route button | Left | Amber CTA — no onClick handler | Wire to `POST /api/convoy/plan`, parse response, update map polyline + ETA box |
+| 5 | VVIP photo avatar | Left | 38×38 grey box — no image source | `GET /api/vvip/{opCode}` must return `photoUrl`; render `<img>` |
+| 6 | COMM button (per agency) | Right | Renders but does nothing | `POST /api/comms/channel/{agencyId}/open` + open comms modal |
+| 7 | TCP officer detail | Right | Shows only name/location — no officer link | Link TCP status to officer roster; show badge number + contact |
+| 8 | Alert read/dismiss | Right | No dismiss functionality | `PATCH /api/alerts/{alertId}/read`; remove from feed or mark with opacity |
+| 9 | Convoy creation | Not built | No "New Convoy" flow exists | Full convoy creation form; `POST /api/convoys/create` |
+| 10 | Live GPS convoy icon on map | Map | Convoy moves via timer simulation only | WebSocket `convoy.position_update` → update `google.maps.Marker` position |
+| 11 | Real traffic layer | Map | No real-time traffic overlay | Enable Google Maps traffic layer OR overlay congestion data from ITMS feed |
+| 12 | Historical route replay | Map | Not built | `GET /api/convoys/{id}/track-history` → polyline replay |
+| 13 | Mission brief export | Top bar | No export button | `GET /api/convoy/{id}/brief.pdf` — backend generates PDF from plan data |
+| 14 | Auth / Login screen | App-level | No auth gate | JWT login, role assignment, token refresh |
+| 15 | Notification banner | App-level | Not built | Flashing alert overlay for CRITICAL severity events |
+
+---
+
+*Document prepared for backend handoff. All hardcoded values listed above should be replaced with live API data during integration phase.*
+*For UI questions contact the frontend team. For data model questions refer to the system architecture document.*
