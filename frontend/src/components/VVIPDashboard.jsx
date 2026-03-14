@@ -14,6 +14,7 @@ const VVIPDashboard = () => {
   const [clock, setClock] = useState(new Date());
   const [threatLevel, setThreatLevel] = useState("BRAVO");
   const [overlays, setOverlays] = useState({ police: true, personnel: true });
+  const [mapStyle, setMapStyle] = useState('light');
   const [selectedVehicles, setSelectedVehicles] = useState([1, 2, 3]);
   const [convoyProgress, setConvoyProgress] = useState(42);
   const [origin, setOrigin] = useState("Raj Bhavan, Ahmedabad");
@@ -85,6 +86,39 @@ const VVIPDashboard = () => {
             <h1 style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>VVIP Convoy Command</h1>
             <p style={{ fontSize: '10px', color: 'var(--text-muted)', margin: 0 }}>Gujarat Police · Mobility Intelligence Platform</p>
           </div>
+          
+          <div style={{ marginLeft: '12px', borderLeft: '1px solid #e2e8f0', paddingLeft: '24px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <div style={{ 
+              display: 'flex', 
+              backgroundColor: '#f8fafc', 
+              borderRadius: '8px', 
+              padding: '2px',
+              border: '1px solid #e2e8f0'
+            }}>
+              {['light', 'live'].map((style) => (
+                <button
+                  key={style}
+                  onClick={() => setMapStyle(style)}
+                  style={{
+                    padding: '4px 12px',
+                    borderRadius: '6px',
+                    fontSize: '10px',
+                    fontWeight: 700,
+                    textTransform: 'uppercase',
+                    cursor: 'pointer',
+                    border: 'none',
+                    transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
+                    backgroundColor: mapStyle === style ? '#ffffff' : 'transparent',
+                    color: mapStyle === style ? '#ea580c' : '#64748b',
+                    boxShadow: mapStyle === style ? '0 2px 4px rgba(0,0,0,0.05)' : 'none',
+                  }}
+                >
+                  {style}
+                </button>
+              ))}
+            </div>
+            <span style={{ fontSize: '9px', color: '#94a3b8', fontWeight: 600 }}>MAP VIEW</span>
+          </div>
         </div>
 
         {/* Search Bar (Center) */}
@@ -152,6 +186,7 @@ const VVIPDashboard = () => {
         <ConvoyMap 
           overlays={overlays}
           routeData={{ origin, destination }}
+          mapStyle={mapStyle}
         />
 
         {/* Map HUD Elements */}

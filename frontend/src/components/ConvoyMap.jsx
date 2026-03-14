@@ -43,7 +43,7 @@ const MapAutoCenter = ({ center }) => {
   return null;
 };
 
-const ConvoyMap = ({ overlays, routeData }) => {
+const ConvoyMap = ({ overlays, routeData, mapStyle }) => {
   const [mapCenter, setMapCenter] = useState([23.11, 72.60]);
   
   // Custom Marker Icons using DivIcon for premium feel
@@ -61,8 +61,7 @@ const ConvoyMap = ({ overlays, routeData }) => {
     iconAnchor: [7, 7]
   });
 
-  // Mock route polyline (since we don't have a real routing engine for Leaflet easily integrated without an API key or complex setup)
-  // In a real app, one would use Leaflet Routing Machine or OSRM.
+  // Mock route polyline
   const routePoints = [
     [23.0225, 72.5714], // Origin
     [23.0501, 72.5398], // TCP-1
@@ -70,6 +69,10 @@ const ConvoyMap = ({ overlays, routeData }) => {
     [23.1654, 72.6201], // TCP-3
     [23.2156, 72.6369]  // Destination
   ];
+  
+  // Tiles configurations
+  const lightTiles = "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png";
+  const liveTiles = "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
 
   return (
     <div style={{ width: '100%', height: '100%', position: 'absolute', inset: 0 }}>
@@ -80,8 +83,8 @@ const ConvoyMap = ({ overlays, routeData }) => {
         style={{ width: '100%', height: '100%' }}
       >
         <TileLayer
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
-          url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"
+          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+          url={mapStyle === 'live' ? liveTiles : lightTiles}
         />
         
         <MapAutoCenter center={mapCenter} />
