@@ -103,7 +103,7 @@ const NotificationBell = ({ alerts = [], open, onToggle }) => {
                       </div>
                       <div style={{ flex: 1 }}>
                         <div className="flex justify-between items-start">
-                          <span className={`badge ${styles.tag}`} style={{ marginBottom: '4px' }}>{alert.tag}</span>
+                          <span className={`badge ${styles.tag}`} style={{ marginBottom: '12px', border: 'none', minWidth: 'auto', padding: '1px 8px' }}>{alert.tag}</span>
                           <span style={{ fontSize: '10px', color: '#94a3b8', fontFamily: 'var(--font-mono)' }}>{alert.time}</span>
                         </div>
                         <p style={{ 
@@ -117,7 +117,7 @@ const NotificationBell = ({ alerts = [], open, onToggle }) => {
                         {!alert.read && (
                           <div className="flex gap-2" style={{ marginTop: '10px' }}>
                             <button className="badge badge-green" style={{ border: 'none', cursor: 'pointer', padding: '4px 10px' }}>Approve</button>
-                            <button className="badge" style={{ backgroundColor: '#f1f5f9', color: '#64748b', border: 'none', cursor: 'pointer', padding: '4px 10px' }}>Defer</button>
+                            <button className="badge badge-red" style={{ border: 'none', cursor: 'pointer', padding: '4px 10px' }}>Defer</button>
                           </div>
                         )}
                       </div>

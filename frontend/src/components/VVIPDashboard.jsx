@@ -4,10 +4,10 @@ import SearchBar from './SearchBar';
 import NotificationBell from './NotificationBell';
 import LeftPanel from './LeftPanel';
 import RightPanel from './RightPanel';
-import { Layers, Zap, Map as MapIcon, Cloud, Navigation, Shield, Users } from 'lucide-react';
+import { Layers, Zap, Map as MapIcon, Cloud, Navigation, Shield, Users, Radio } from 'lucide-react';
 import { IconSun, IconCloudRefined } from './CustomIcons';
 
-const VVIPDashboard = () => {
+const VVIPDashboard = ({ navigate }) => {
   // --- States ---
   const [leftOpen, setLeftOpen] = useState(true);
   const [rightOpen, setRightOpen] = useState(true);
@@ -108,9 +108,10 @@ const VVIPDashboard = () => {
                     cursor: 'pointer',
                     border: 'none',
                     transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
-                    backgroundColor: mapStyle === style ? '#ffffff' : 'transparent',
-                    color: mapStyle === style ? '#ea580c' : '#64748b',
-                    boxShadow: mapStyle === style ? '0 2px 4px rgba(0,0,0,0.05)' : 'none',
+                    backgroundColor: mapStyle === style ? '#ea580c' : 'transparent',
+                    backgroundColor: mapStyle !== style ? '#ea580c' : 'transparent',
+                    color: mapStyle !== style ? '#ffffff' : '#64748b',
+                    boxShadow: mapStyle !== style ? '0 4px 12px rgba(234, 88, 12, 0.2)' : 'none',
                   }}
                 >
                   {style}
@@ -122,17 +123,37 @@ const VVIPDashboard = () => {
         </div>
 
         {/* Search Bar (Center) */}
-        <div style={{ display: 'flex', justifyContent: 'center' }}>
+        <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '12px' }}>
           <SearchBar onSelect={(item) => console.log("Selected:", item)} />
+          <button 
+            onClick={() => navigate('comms')}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              padding: '8px 16px',
+              backgroundColor: '#1e293b',
+              color: 'white',
+              border: 'none',
+              borderRadius: '8px',
+              cursor: 'pointer',
+              fontWeight: 700,
+              fontSize: '12px',
+              transition: 'all 0.2s',
+              boxShadow: '0 2px 4px rgba(0,0,0,0.1)'
+            }}
+          >
+            <Radio size={14} /> COMMS
+          </button>
         </div>
 
         {/* Status Strip (Right) */}
         <div className="flex items-center gap-4" style={{ justifySelf: 'end' }}>
           <div className="flex items-center" style={{ gap: '28px' }}>
-             <div className="flex items-center" style={{ gap: '6px' }}>
-               <span style={{ fontSize: '13px', fontWeight: 800, color: '#ea580c' }}>3</span>
-               <span style={{ fontSize: '11px', color: '#64748b', fontWeight: 500 }}>Convoys</span>
-             </div>
+             <div className="flex gap-4 mt-2">
+                <span className="badge badge-orange" style={{ minWidth: 'auto', padding: '2px 8px', fontSize: '10px' }}>Z+ Security</span>
+                <span className="badge badge-green" style={{ minWidth: 'auto', padding: '2px 8px', fontSize: '10px' }}>Active Op</span>
+              </div>
              <div className="flex items-center" style={{ gap: '6px' }}>
                <span style={{ fontSize: '13px', fontWeight: 800, color: '#16a34a' }}>18</span>
                <span style={{ fontSize: '11px', color: '#64748b', fontWeight: 500 }}>On Duty</span>
@@ -233,9 +254,9 @@ const VVIPDashboard = () => {
             style={{
               padding: '8px 16px',
               borderRadius: '20px',
-              backgroundColor: overlays.police ? '#eff6ff' : '#ffffff',
-              border: `1px solid ${overlays.police ? '#bfdbfe' : '#e2e8f0'}`,
-              color: overlays.police ? '#2563eb' : '#64748b',
+              backgroundColor: overlays.police ? '#2563eb' : '#ffffff',
+              border: `1px solid ${overlays.police ? '#2563eb' : '#e2e8f0'}`,
+              color: overlays.police ? '#ffffff' : '#64748b',
               fontSize: '11px',
               fontWeight: 700,
               cursor: 'pointer',
@@ -252,9 +273,9 @@ const VVIPDashboard = () => {
             style={{
               padding: '8px 16px',
               borderRadius: '20px',
-              backgroundColor: overlays.personnel ? '#f0fdf4' : '#ffffff',
-              border: `1px solid ${overlays.personnel ? '#86efac' : '#e2e8f0'}`,
-              color: overlays.personnel ? '#16a34a' : '#64748b',
+              backgroundColor: overlays.personnel ? '#16a34a' : '#ffffff',
+              border: `1px solid ${overlays.personnel ? '#16a34a' : '#e2e8f0'}`,
+              color: overlays.personnel ? '#ffffff' : '#64748b',
               fontSize: '11px',
               fontWeight: 700,
               cursor: 'pointer',
@@ -298,6 +319,7 @@ const VVIPDashboard = () => {
           setDestination={setDestination}
           selectedVehicles={selectedVehicles}
           setSelectedVehicles={setSelectedVehicles}
+          navigate={navigate}
         />
 
         <RightPanel 

@@ -126,9 +126,9 @@ h1, h2, h3, h4, h5, h6 {
 
 .badge {
   display: inline-block;
-  min-width: 100px;
+  min-width: 80px;
   text-align: center;
-  padding: 2px 8px;
+  padding: 2px 10px;
   border-radius: 20px;
   font-size: 10px;
   font-weight: 700;
@@ -136,7 +136,7 @@ h1, h2, h3, h4, h5, h6 {
   border: 1px solid transparent;
 }
 
-.badge-green { background: var(--status-green-bg); color: var(--status-green-text); border-color: var(--status-green-border); }
-.badge-orange { background: var(--status-orange-bg); color: var(--status-orange-text); border-color: var(--status-orange-border); }
-.badge-red { background: var(--status-red-bg); color: var(--status-red-text); border-color: var(--status-red-border); }
-.badge-blue { background: var(--status-blue-bg); color: var(--status-blue-text); border-color: var(--status-blue-border); }
+.badge-green { background: var(--status-green-text); color: #ffffff; border-color: var(--status-green-text); }
+.badge-orange { background: var(--status-orange-text); color: #ffffff; border-color: var(--status-orange-text); }
+.badge-red { background: var(--status-red-text); color: #ffffff; border-color: var(--status-red-text); }
+.badge-blue { background: var(--status-blue-text); color: #ffffff; border-color: var(--status-blue-text); }

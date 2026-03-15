@@ -78,7 +78,7 @@ const RightPanel = ({ open, onToggle, convoyProgress, alerts }) => {
               }}>
                 <div className="flex justify-between items-center mb-2">
                   <span style={{ fontSize: '11px', fontWeight: 700 }}>ZL-VVIP-07</span>
-                  <span className="badge badge-orange">En Route</span>
+                  <span className="badge badge-orange" style={{ border: 'none' }}>En Route</span>
                 </div>
                 <div style={{ fontSize: '10px', color: '#64748b', display: 'flex', alignItems: 'center', gap: '4px', marginBottom: '8px' }}>
                   <IconRouteArrow size={10} color="#ea580c" /> Raj Bhavan <IconArrowRight size={10} color="#94a3b8" /> Secretariat
@@ -96,7 +96,7 @@ const RightPanel = ({ open, onToggle, convoyProgress, alerts }) => {
               <div style={{ padding: '12px', border: '1px solid #e2e8f0', borderLeft: '3px solid #ea580c', borderRadius: '8px' }}>
                 <div className="flex justify-between items-center mb-2">
                   <span style={{ fontSize: '11px', fontWeight: 700 }}>ZL-VVIP-04</span>
-                  <span className="badge badge-orange">En Route</span>
+                  <span className="badge badge-orange" style={{ border: 'none' }}>En Route</span>
                 </div>
                 <div style={{ fontSize: '10px', color: '#64748b', display: 'flex', alignItems: 'center', gap: '4px', marginBottom: '8px' }}>
                   <IconRouteArrow size={10} color="#ea580c" /> Airport <IconArrowRight size={10} color="#94a3b8" /> Circuit House
@@ -124,7 +124,7 @@ const RightPanel = ({ open, onToggle, convoyProgress, alerts }) => {
                     <div style={{ fontSize: '11px', fontWeight: 700 }}>{tcp.name}</div>
                     <div style={{ fontSize: '9px', color: '#64748b' }}>{tcp.loc}</div>
                   </div>
-                  <span className={`badge ${tcp.status === 'ACTIVE' ? 'badge-green' : 'badge-blue'}`}>{tcp.status}</span>
+                  <span className={`badge ${tcp.status === 'ACTIVE' ? 'badge-green' : 'badge-blue'}`} style={{ border: 'none' }}>{tcp.status}</span>
                 </div>
               ))}
             </div>
@@ -168,14 +168,14 @@ const RightPanel = ({ open, onToggle, convoyProgress, alerts }) => {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
               {alerts && alerts.slice(0, 3).map(alert => (
                 <div key={alert.id} style={{ padding: '10px', borderRadius: '8px', border: '1px solid #fca5a5', backgroundColor: '#fef2f2' }}>
-                  <div className="flex justify-between items-start mb-1">
-                    <span className="badge badge-red" style={{ fontSize: '8px' }}>{alert.tag}</span>
+                  <div className="flex justify-between items-start mb-4">
+                    <span className="badge badge-red" style={{ fontSize: '8px', border: 'none', minWidth: 'auto', padding: '1px 8px' }}>{alert.tag}</span>
                     <span style={{ fontSize: '9px', color: '#94a3b8', fontFamily: 'var(--font-mono)' }}>{alert.time}</span>
                   </div>
                   <p style={{ fontSize: '11px', color: '#1e293b', lineHeight: '1.4', marginBottom: '8px' }}>{alert.message}</p>
                   <div className="flex gap-2">
                     <button className="badge badge-green" style={{ border: 'none', cursor: 'pointer', padding: '3px 8px' }}>Approve</button>
-                    <button className="badge" style={{ backgroundColor: '#ffffff', border: '1px solid #e2e8f0', color: '#64748b', cursor: 'pointer', padding: '3px 8px' }}>Defer</button>
+                    <button className="badge badge-red" style={{ border: 'none', cursor: 'pointer', padding: '3px 8px' }}>Defer</button>
                   </div>
                 </div>
               ))}

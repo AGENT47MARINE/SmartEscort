@@ -18,7 +18,8 @@ const LeftPanel = ({
   destination, 
   setDestination, 
   selectedVehicles, 
-  setSelectedVehicles 
+  setSelectedVehicles,
+  navigate
 }) => {
   const LWIDTH = 300;
 
@@ -74,9 +75,9 @@ const LeftPanel = ({
             <div>
               <h2 style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>Hon. CM of Gujarat</h2>
               <p style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>Chief Minister's Office</p>
-              <div className="flex gap-1 mt-1">
-                <span className="badge badge-orange">Z+ Security</span>
-                <span className="badge badge-green">Active Op</span>
+              <div className="flex gap-2 mt-1.5">
+                <span className="badge badge-orange" style={{ minWidth: 'auto', padding: '2px 10px' }}>Z+ Security</span>
+                <span className="badge badge-green" style={{ minWidth: 'auto', padding: '2px 10px' }}>Active Op</span>
               </div>
             </div>
           </div>
@@ -129,7 +130,7 @@ const LeftPanel = ({
                   {['TCP-1 — Vastrapur Junc.', 'TCP-2 — SG Highway Entry'].map(wp => (
                     <div key={wp} className="flex items-center justify-between" style={{ padding: '8px 10px', backgroundColor: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '6px' }}>
                       <span style={{ fontSize: '12px', color: 'var(--text-primary)' }}>{wp}</span>
-                      <span className="badge badge-orange" style={{ fontSize: '8px' }}>Mandatory</span>
+                      <span className="badge badge-orange" style={{ fontSize: '8px', border: 'none', minWidth: '70px' }}>Mandatory</span>
                     </div>
                   ))}
                   <button style={{ 
@@ -191,18 +192,21 @@ const LeftPanel = ({
                 </div>
               </div>
 
-              <button style={{ 
-                width: '100%', 
-                padding: '12px', 
-                background: 'linear-gradient(to right, #ea580c, #f97316)', 
-                color: 'white', 
-                border: 'none', 
-                borderRadius: '8px', 
-                fontWeight: 700, 
-                fontSize: '13px',
-                cursor: 'pointer',
-                boxShadow: '0 4px 12px rgba(234, 88, 12, 0.2)'
-              }}>
+              <button 
+                onClick={() => navigate('route-planning')}
+                style={{ 
+                  width: '100%', 
+                  padding: '12px', 
+                  background: 'linear-gradient(to right, #ea580c, #f97316)', 
+                  color: 'white', 
+                  border: 'none', 
+                  borderRadius: '8px', 
+                  fontWeight: 700, 
+                  fontSize: '13px',
+                  cursor: 'pointer',
+                  boxShadow: '0 4px 12px rgba(234, 88, 12, 0.2)'
+                }}
+              >
                 Generate Optimized Route →
               </button>
             </div>
@@ -239,7 +243,7 @@ const LeftPanel = ({
                           <div style={{ fontSize: '10px', color: '#64748b', fontFamily: 'var(--font-mono)' }}>{v.regId}</div>
                         </div>
                       </div>
-                      <span className={`badge ${v.status === 'ready' ? 'badge-green' : v.status === 'standby' ? 'badge-orange' : 'badge-red'}`}>
+                      <span className={`badge ${v.status === 'ready' ? 'badge-green' : v.status === 'standby' ? 'badge-orange' : 'badge-red'}`} style={{ border: 'none', minWidth: '75px' }}>
                         {v.status}
                       </span>
                     </div>
